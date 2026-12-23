@@ -502,3 +502,49 @@ html:fullscreen,
 html:fullscreen body {
   background: rgb(var(--c-fundo));
 }
+
+/* ---------- casca: o conteúdo acompanha a largura do menu (completo × recolhido) ---------- */
+.app-main {
+  transition: padding-left 250ms var(--ease);
+}
+@media (min-width: 1024px) {
+  .app-main {
+    padding-left: 268px;
+  }
+  [data-menu="rail"] .app-main {
+    padding-left: 92px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-main {
+    transition: none !important;
+  }
+}
+
+/* ---------- impressão / print limpo: só o conteúdo, sem menu, filtros e botões ---------- */
+@media print {
+  [data-testid="sidebar"],
+  header.card-sm,
+  .print\:hidden,
+  [data-no-print] {
+    display: none !important;
+  }
+  .app-main {
+    padding-left: 0 !important;
+  }
+  body {
+    background: #fff;
+  }
+  .card,
+  .card-sm {
+    break-inside: avoid;
+  }
+}
+
+/* Células marcadas para quebrar linha (observações, listas): a regra geral da tabela
+   (sem quebra) tem especificidade maior que a utilitária e fazia o texto invadir as
+   colunas vizinhas. */
+.tabela td.whitespace-normal,
+.tabela th.whitespace-normal {
+  white-space: normal;
+}

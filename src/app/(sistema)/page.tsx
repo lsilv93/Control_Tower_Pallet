@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowUpFromLine, ClipboardCheck, FileClock, FileX, Hammer, MonitorPlay, Network, PackageOpen, PackagePlus, Recycle, Trash2, TriangleAlert, Truck, Warehouse } from "lucide-react";
 import { AtualizacaoAutomatica } from "@/components/AtualizacaoAutomatica";
+import { BotaoImprimir } from "@/components/BotaoImprimir";
+import { BotaoTelaCheia } from "@/components/BotaoTelaCheia";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { HistoricoExclusoes } from "@/components/HistoricoExclusoes";
 import { KanbanViagens } from "@/components/KanbanViagens";
@@ -23,7 +25,8 @@ import { prisma } from "@/lib/prisma";
 import { filtroAguardandoUsuario } from "@/lib/ocorrencias";
 import { ArrowRight } from "lucide-react";
 
-type Busca = { periodo?: string; dia?: string; ano?: string; semana?: string; mes?: string; de?: string; ate?: string; fornecedor?: string };
+type Busca = { periodo?: string; dia?: string; ano?: string; semana?: string; mes?: string; de?: string; ate?: string; fornecedor?: string; aba?: string };
+type Aba = "geral" | "viagens" | "movimentacao" | "fornecedores";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Busca> }) {
   const usuario = await requireCD();
@@ -108,27 +111,67 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     .filter((f) => f.valor > 0);
   const tipoUnidade = cd.tipo === "CROSS" ? "Ponto de Cross" : cd.hub ? "CD Hub" : "CD";
 
+  // Abas do Painel (padrão do Control Tower): cada aba concentra um assunto, sem rolagem longa.
+  const abas: { id: Aba; rotulo: string }[] = [
+    { id: "geral", rotulo: "Visão geral" },
+    { id: "viagens", rotulo: `Viagens (${transito.length})` },
+    { id: "movimentacao", rotulo: "Movimentação no período" },
+    ...(moduloFornecedor ? [{ id: "fornecedores" as const, rotulo: "Fornecedores" }] : []),
+  ];
+  const aba: Aba = abas.some((a) => a.id === busca.aba) ? (busca.aba as Aba) : "geral";
+  const hrefAba = (id: Aba) => {
+    const q = new URLSearchParams(Object.entries(busca).filter(([k, v]) => k !== "aba" && typeof v === "string" && v) as [string, string][]);
+    if (id !== "geral") q.set("aba", id);
+    const t = q.toString();
+    return t ? `/?${t}` : "/";
+  };
+  const comPeriodo = aba === "movimentacao" || aba === "fornecedores";
+
   return (
     <>
       <Cabecalho
         titulo={`Painel · ${tipoUnidade} ${cd.codigo}`}
-        descricao={`${cd.nome} · Pallets PBR e Pallets Quebrados em tempo real, envios em trânsito, recebimentos a conferir e ocorrências. Visão consolidada na Torre de Controle.`}
+        descricao={`${cd.nome} · Pallets PBR e Pallets Quebrados em tempo real, viagens, movimentação do período e fornecedores. Visão consolidada na Torre de Controle.`}
       >
-        <Link href="/tv" className="btn-secondary" target="_blank" data-testid="link-tv">
-          <MonitorPlay className="h-4 w-4" /> Torre de Controle (TV)
-        </Link>
-        <AtualizacaoAutomatica />
+        <span className="flex flex-wrap items-center gap-3 print:hidden" data-no-print>
+          <AtualizacaoAutomatica />
+          <Link href="/tv" className="btn-secondary" target="_blank" data-testid="link-tv">
+            <MonitorPlay className="h-4 w-4" /> Torre de Controle (TV)
+          </Link>
+          <BotaoImprimir />
+          <BotaoTelaCheia />
+        </span>
       </Cabecalho>
 
-      <FiltroPeriodo
-        key={JSON.stringify(periodo) + (fornecedorId ?? "")}
-        rotulo={periodo.rotulo + sufixo}
-        anoAtual={Number(hoje.slice(0, 4))}
-        atual={{ tipo: periodo.tipo, dia: periodo.dia, ano: periodo.ano, semana: periodo.semana, mes: periodo.mes, de: periodo.de, ate: periodo.ate }}
-        fornecedores={moduloFornecedor ? fornecedores : undefined}
-        fornecedor={fornecedorId}
-      />
+      <nav className="abas mb-6 print:hidden" role="tablist" aria-label="Seções do Painel" data-testid="abas-painel">
+        {abas.map((a) => (
+          <Link
+            key={a.id}
+            href={hrefAba(a.id)}
+            scroll={false}
+            role="tab"
+            aria-selected={aba === a.id}
+            className={aba === a.id ? "aba aba-ativa" : "aba"}
+            data-testid={`aba-${a.id}`}
+          >
+            {a.rotulo}
+          </Link>
+        ))}
+      </nav>
 
+      {comPeriodo && (
+        <FiltroPeriodo
+          key={JSON.stringify(periodo) + (fornecedorId ?? "")}
+          rotulo={periodo.rotulo + sufixo}
+          anoAtual={Number(hoje.slice(0, 4))}
+          atual={{ tipo: periodo.tipo, dia: periodo.dia, ano: periodo.ano, semana: periodo.semana, mes: periodo.mes, de: periodo.de, ate: periodo.ate }}
+          fornecedores={moduloFornecedor ? fornecedores : undefined}
+          fornecedor={fornecedorId}
+        />
+      )}
+
+      {aba === "geral" && (
+        <>
       {/* KPIs superiores · posição atual da unidade */}
       <div className="entrada grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5" data-testid="cards-saldos">
         <Kpi titulo="Pallets PBR" valor={saldos.vazios} legenda="Estoque disponível" icone={Warehouse} cor="lima" testid="saldo-vazios" className="col-span-2 sm:col-span-1">
@@ -205,8 +248,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       )}
 
+        </>
+      )}
+
+      {aba === "viagens" && (
+        <>
       <Painel
-        className="mt-6"
         titulo={<span className="flex items-center gap-2"><Truck className="h-4 w-4 text-lima" /> Acompanhamento de viagens · {cd.codigo}</span>}
         acoes={
           <span className="flex flex-wrap items-center gap-3 text-[11px]">
@@ -218,18 +265,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <KanbanViagens viagens={transito} divergentes={divergentes} cdAtual={cd.id} agora={Date.now()} />
       </Painel>
 
-      {moduloFornecedor && (
-          <Painel
-            className="mt-6"
-            titulo={<span className="flex items-center gap-2"><FileClock className="h-4 w-4 text-lima" /> Vales pendentes de fornecedores</span>}
-            acoes={<span className="num text-[12px] font-semibold text-t1">{n(saldos.fornecedores)} pallets</span>}
-          >
-            <PainelValesFornecedor porFornecedor={fatiasFornecedor} porIdade={fatiasIdade} />
-          </Painel>
-        )}
+        </>
+      )}
 
+      {aba === "movimentacao" && (
+        <>
       {/* Indicadores do período */}
-      <h2 className="secao mb-3 mt-8 flex items-center gap-2">Movimentação no período · {periodo.rotulo}</h2>
+      <h2 className="secao mb-3 flex items-center gap-2">Movimentação no período · {periodo.rotulo}</h2>
       <div className="entrada grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
         {moduloFornecedor ? (
           <Indicador titulo="Entradas de fornecedor" valor={n(porTipo("RECEBIMENTO_FORNECEDOR"))} detalhe={periodo.rotulo} icone={<PackagePlus className="h-5 w-5" />} />
@@ -301,6 +343,26 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </Painel>
       </div>
 
+      <div className="mt-6">
+        <HistoricoExclusoes cdId={cd.id} limite={10} inicio={periodo.inicio} fim={periodo.fim} titulo={`Vales cancelados (excluídos) · ${periodo.rotulo}`} />
+      </div>
+      <div className="mt-6">
+        <UltimasMovimentacoes cdId={cd.id} inicio={periodo.inicio} fim={periodo.fim} fornecedorId={fornecedorId} titulo={`Últimas movimentações · ${periodo.rotulo}${sufixo}`} />
+      </div>
+        </>
+      )}
+
+      {aba === "fornecedores" && moduloFornecedor && (
+        <>
+      {moduloFornecedor && (
+          <Painel
+            titulo={<span className="flex items-center gap-2"><FileClock className="h-4 w-4 text-lima" /> Vales pendentes de fornecedores</span>}
+            acoes={<span className="num text-[12px] font-semibold text-t1">{n(saldos.fornecedores)} pallets</span>}
+          >
+            <PainelValesFornecedor porFornecedor={fatiasFornecedor} porIdade={fatiasIdade} />
+          </Painel>
+        )}
+
       {moduloFornecedor && (
         <>
       {/* Farol Vale-pallet */}
@@ -349,12 +411,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </>
       )}
 
-      <div className="mt-6">
-        <HistoricoExclusoes cdId={cd.id} limite={10} inicio={periodo.inicio} fim={periodo.fim} titulo={`Vales cancelados (excluídos) · ${periodo.rotulo}`} />
-      </div>
-      <div className="mt-6">
-        <UltimasMovimentacoes cdId={cd.id} inicio={periodo.inicio} fim={periodo.fim} fornecedorId={fornecedorId} titulo={`Últimas movimentações · ${periodo.rotulo}${sufixo}`} />
-      </div>
+        </>
+      )}
     </>
   );
 }

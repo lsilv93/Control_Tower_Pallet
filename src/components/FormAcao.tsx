@@ -67,6 +67,7 @@ export function FormAcao({
   confirmar,
   limpar = true,
   className = "space-y-4",
+  rodape,
 }: {
   acao: Acao;
   children: React.ReactNode;
@@ -75,6 +76,8 @@ export function FormAcao({
   confirmar?: string;
   limpar?: boolean;
   className?: string;
+  /** Ações extras ao lado do botão principal (ex.: Cancelar), alinhadas à direita como no Control Tower. */
+  rodape?: React.ReactNode;
 }) {
   const { estado, enviando, aoEnviar } = useAcao(acao, confirmar);
   const ref = useRef<HTMLFormElement>(null);
@@ -91,10 +94,19 @@ export function FormAcao({
     >
       {children}
       <Mensagem estado={estado} />
-      {botao && (
-        <BotaoEnviar enviando={enviando} className={classeBotao}>
-          {botao}
-        </BotaoEnviar>
+      {botao && rodape ? (
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
+          {rodape}
+          <BotaoEnviar enviando={enviando} className={classeBotao}>
+            {botao}
+          </BotaoEnviar>
+        </div>
+      ) : (
+        botao && (
+          <BotaoEnviar enviando={enviando} className={classeBotao}>
+            {botao}
+          </BotaoEnviar>
+        )
       )}
     </form>
   );

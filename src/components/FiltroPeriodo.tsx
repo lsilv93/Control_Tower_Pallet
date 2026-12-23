@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import clsx from "clsx";
 import { CalendarDays, CalendarRange, Infinity as InfinityIcon, CalendarClock, Calendar } from "lucide-react";
@@ -32,6 +32,8 @@ export function FiltroPeriodo({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  // Mantém a aba do Painel (e outros parâmetros que não são do filtro) ao trocar o período.
+  const aba = useSearchParams().get("aba");
   const [v, setV] = useState<Valores>(atual);
   const [carregando, iniciar] = useTransition();
   const [forn, setForn] = useState(fornecedor ?? "");
@@ -40,6 +42,7 @@ export function FiltroPeriodo({
   function aplicar(novo: Valores) {
     setV(novo);
     const q = new URLSearchParams({ periodo: novo.tipo });
+    if (aba) q.set("aba", aba);
     if (forn) q.set("fornecedor", forn);
     if (novo.tipo === "dia") q.set("dia", novo.dia);
     if (novo.tipo === "semana") {

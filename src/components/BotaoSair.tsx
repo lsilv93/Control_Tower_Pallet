@@ -9,7 +9,7 @@ import { encerrarSessao } from "@/actions/auth";
  * armazenamento do navegador e recarrega a tela de login por completo, descartando o
  * cache de páginas do roteador (o botão Voltar não reexibe telas protegidas).
  */
-export function BotaoSair({ variante = "icone" }: { variante?: "icone" | "botao" }) {
+export function BotaoSair({ variante = "icone" }: { variante?: "icone" | "botao" | "pequeno" }) {
   const [saindo, iniciar] = useTransition();
   function sairAgora() {
     iniciar(async () => {
@@ -26,6 +26,13 @@ export function BotaoSair({ variante = "icone" }: { variante?: "icone" | "botao"
         window.location.replace(destino);
       }
     });
+  }
+  if (variante === "pequeno") {
+    return (
+      <button type="button" className="btn-secondary btn-sm hover:!text-erro" onClick={sairAgora} disabled={saindo} data-testid="botao-sair">
+        <LogOut className="h-[15px] w-[15px]" /> {saindo ? "Saindo..." : "Sair"}
+      </button>
+    );
   }
   if (variante === "botao") {
     return (
